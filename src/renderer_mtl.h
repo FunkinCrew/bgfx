@@ -592,6 +592,7 @@ namespace bgfx { namespace mtl
 			, m_borrowedDepth(false)
 			, m_colorSpace(ColorSpace::Count)
 			, m_transparent(false)
+			, m_maxFramesInFlight(2)
 		{
 		}
 
@@ -623,6 +624,9 @@ namespace bgfx { namespace mtl
 		bool m_borrowedDepth;
 		ColorSpace::Enum m_colorSpace;
 		bool m_transparent;
+
+		bx::Semaphore m_presentSemaphore;
+		uint32_t      m_maxFramesInFlight;
 	};
 
 	struct FrameBufferMtl
