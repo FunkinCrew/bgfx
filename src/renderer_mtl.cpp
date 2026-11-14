@@ -6650,15 +6650,20 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			}
 			else
 			{
-				m_presentSemaphore.wait();
+				const bool aquired = m_presentSemaphore.wait(100);
 				m_drawable = m_metalLayer->nextDrawable();
-			}
 
-			if (NULL != m_drawable
-			&& (m_drawable->texture()->width()  != m_width
-			||  m_drawable->texture()->height() != m_height) )
-			{
-				m_drawable = NULL;
+				if (NULL != m_drawable
+				&& (m_drawable->texture()->width()  != m_width
+				||  m_drawable->texture()->height() != m_height) )
+				{
+					m_drawable = NULL;
+				}
+
+				if (m_drawable == NULL && aquired)
+				{
+					m_presentSemaphore.post();
+				}
 			}
 
 			if (m_drawable != NULL)
