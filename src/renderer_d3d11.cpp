@@ -1041,7 +1041,7 @@ namespace bgfx { namespace d3d11
 					hr = E_FAIL;
 					for (uint32_t ii = 0; ii < BX_COUNTOF(featureLevel) && FAILED(hr);)
 					{
-						hr = D3D11CreateDevice(m_dxgi.m_adapter
+						hr = D3D11CreateDevice(D3D_DRIVER_TYPE_WARP == m_dxgi.m_driverType ? NULL : m_dxgi.m_adapter
 							, m_dxgi.m_driverType
 							, NULL
 							, flags
@@ -1075,6 +1075,11 @@ namespace bgfx { namespace d3d11
 					{
 						// Try with WARP
 						m_dxgi.m_driverType = D3D_DRIVER_TYPE_WARP;
+						DX_RELEASE_I(m_dxgi.m_output);
+						DX_RELEASE_I(m_dxgi.m_adapter);
+						DX_RELEASE_I(m_dxgi.m_factory);
+						g_caps.vendorId = BGFX_PCI_ID_SOFTWARE_RASTERIZER;
+						g_caps.deviceId = 0;
 						continue;
 					}
 
