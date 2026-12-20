@@ -544,6 +544,10 @@ int nvgCreateFont(NVGcontext* ctx, const char* name, const char* filename);
 // Returns handle to the font.
 int nvgCreateFontMem(NVGcontext* ctx, const char* name, unsigned char* data, int ndata, int freeData);
 
+// Creates font from an existing FT_Face (cast to void*). The face is not owned by NanoVG and must outlive the font.
+// Returns handle to the font, or -1 on failure.
+int nvgCreateFontFace(NVGcontext* ctx, const char* name, void* face);
+
 // Finds a loaded font of specified name, and returns handle to it, or -1 if the font is not found.
 int nvgFindFont(NVGcontext* ctx, const char* name);
 

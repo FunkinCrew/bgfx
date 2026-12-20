@@ -2278,6 +2278,11 @@ int nvgCreateFontMem(NVGcontext* ctx, const char* name, unsigned char* data, int
 	return fonsAddFontMem(ctx->fs, name, data, ndata, freeData);
 }
 
+int nvgCreateFontFace(NVGcontext* ctx, const char* name, void* face)
+{
+	return fonsAddFontFace(ctx->fs, name, face);
+}
+
 int nvgFindFont(NVGcontext* ctx, const char* name)
 {
 	if (name == NULL) return -1;

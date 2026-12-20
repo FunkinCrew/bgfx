@@ -104,6 +104,7 @@ int fonsResetAtlas(FONScontext* stash, int width, int height);
 // Add fonts
 int fonsAddFont(FONScontext* s, const char* name, const char* path);
 int fonsAddFontMem(FONScontext* s, const char* name, unsigned char* data, int ndata, int freeData);
+int fonsAddFontFace(FONScontext* s, const char* name, void* face);
 int fonsGetFontByName(FONScontext* s, const char* name);
 
 // State handling
@@ -177,12 +178,23 @@ int fons__tt_done(FONScontext *context)
 
 int fons__tt_loadFont(FONScontext *context, FONSttFontImpl *font, unsigned char *data, int dataSize)
 {
-	FT_Error ftError;
 	FONS_NOTUSED(context);
-
-	//font->font.userdata = stash;
-	ftError = FT_New_Memory_Face(ftLibrary, (const FT_Byte*)data, dataSize, 0, &font->font);
+	FT_Error ftError = FT_New_Memory_Face(ftLibrary, (const FT_Byte*)data, dataSize, 0, &font->font);
 	return ftError == 0;
+}
+
+int fons__tt_loadFace(FONScontext *context, FONSttFontImpl *font, void *face)
+{
+	FONS_NOTUSED(context);
+	font->font = (FT_Face)face;
+	return font->font != NULL;
+}
+
+void fons__tt_unloadFont(FONSttFontImpl *font, int owned)
+{
+	if (owned && font->font != NULL)
+		FT_Done_Face(font->font);
+	font->font = NULL;
 }
 
 void fons__tt_getFontVMetrics(FONSttFontImpl *font, int *ascent, int *descent, int *lineGap)
@@ -295,6 +307,20 @@ int fons__tt_loadFont(FONScontext *context, FONSttFontImpl *font, unsigned char 
 	return stbError;
 }
 
+int fons__tt_loadFace(FONScontext *context, FONSttFontImpl *font, void *face)
+{
+	FONS_NOTUSED(context);
+	FONS_NOTUSED(font);
+	FONS_NOTUSED(face);
+	return 0;
+}
+
+void fons__tt_unloadFont(FONSttFontImpl *font, int owned)
+{
+	FONS_NOTUSED(font);
+	FONS_NOTUSED(owned);
+}
+
 void fons__tt_getFontVMetrics(FONSttFontImpl *font, int *ascent, int *descent, int *lineGap)
 {
 	stbtt_GetFontVMetrics(&font->font, ascent, descent, lineGap);
@@ -396,6 +422,7 @@ struct FONSfont
 	unsigned char* data;
 	int dataSize;
 	unsigned char freeData;
+	int external;
 	float ascender;
 	float descender;
 	float lineh;
@@ -865,6 +892,7 @@ void fonsClearState(FONScontext* stash)
 static void fons__freeFont(FONSfont* font)
 {
 	if (font == NULL) return;
+	fons__tt_unloadFont(&font->font, !font->external);
 	if (font->glyphs) free(font->glyphs);
 	if (font->freeData && font->data) free(font->data);
 	free(font);
@@ -966,6 +994,47 @@ error:
 	fons__freeFont(font);
 	stash->nfonts--;
 	return FONS_INVALID;
+}
+
+int fonsAddFontFace(FONScontext* stash, const char* name, void* face)
+{
+	int i, ascent, descent, fh, lineGap;
+	FONSfont* font;
+
+	int idx = fons__allocFont(stash);
+	if (idx == FONS_INVALID)
+		return FONS_INVALID;
+
+	font = stash->fonts[idx];
+
+	strncpy(font->name, name, sizeof(font->name));
+	font->name[sizeof(font->name)-1] = '\0';
+
+	for (i = 0; i < FONS_HASH_LUT_SIZE; ++i)
+		font->lut[i] = -1;
+
+	font->external = 1;
+
+	stash->nscratch = 0;
+	if (!fons__tt_loadFace(stash, &font->font, face)) goto error;
+
+	fons__tt_getFontVMetrics(&font->font, &ascent, &descent, &lineGap);
+	fh = ascent - descent;
+	font->ascender = (float)ascent / (float)fh;
+	font->descender = (float)descent / (float)fh;
+	font->lineh = (float)(fh + lineGap) / (float)fh;
+
+	return idx;
+
+error:
+	fons__freeFont(font);
+	stash->nfonts--;
+	return FONS_INVALID;
+}
+
+static int fons__fontReady(FONSfont* font)
+{
+	return font->data != NULL || font->external;
 }
 
 int fonsGetFontByName(FONScontext* s, const char* name)
@@ -1321,7 +1390,7 @@ float fonsDrawText(FONScontext* stash,
 	if (stash == NULL) return x;
 	if (state->font < 0 || state->font >= stash->nfonts) return x;
 	font = stash->fonts[state->font];
-	if (font->data == NULL) return x;
+	if (!fons__fontReady(font)) return x;
 
 	scale = fons__tt_getPixelHeightScale(&font->font, (float)isize/10.0f);
 
@@ -1377,7 +1446,7 @@ int fonsTextIterInit(FONScontext* stash, FONStextIter* iter,
 	if (stash == NULL) return 0;
 	if (state->font < 0 || state->font >= stash->nfonts) return 0;
 	iter->font = stash->fonts[state->font];
-	if (iter->font->data == NULL) return 0;
+	if (!fons__fontReady(iter->font)) return 0;
 
 	iter->isize = (short)(state->size*10.0f);
 	iter->iblur = (short)state->blur;
@@ -1509,7 +1578,7 @@ float fonsTextBounds(FONScontext* stash,
 	if (stash == NULL) return 0;
 	if (state->font < 0 || state->font >= stash->nfonts) return 0;
 	font = stash->fonts[state->font];
-	if (font->data == NULL) return 0;
+	if (!fons__fontReady(font)) return 0;
 
 	scale = fons__tt_getPixelHeightScale(&font->font, (float)isize/10.0f);
 
@@ -1576,7 +1645,7 @@ void fonsVertMetrics(FONScontext* stash,
 	if (state->font < 0 || state->font >= stash->nfonts) return;
 	font = stash->fonts[state->font];
 	isize = (short)(state->size*10.0f);
-	if (font->data == NULL) return;
+	if (!fons__fontReady(font)) return;
 
 	if (ascender)
 		*ascender = font->ascender*isize/10.0f;
@@ -1596,7 +1665,7 @@ void fonsLineBounds(FONScontext* stash, float y, float* miny, float* maxy)
 	if (state->font < 0 || state->font >= stash->nfonts) return;
 	font = stash->fonts[state->font];
 	isize = (short)(state->size*10.0f);
-	if (font->data == NULL) return;
+	if (!fons__fontReady(font)) return;
 
 	y += fons__getVertAlign(stash, font, state->align, isize);
 
