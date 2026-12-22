@@ -2268,19 +2268,19 @@ void nvgStroke(NVGcontext* ctx)
 }
 
 // Add fonts
-int nvgCreateFont(NVGcontext* ctx, const char* name, const char* path)
+int nvgCreateFont(NVGcontext* ctx, const char* name, const char* path, int hinting)
 {
-	return fonsAddFont(ctx->fs, name, path);
+	return fonsAddFont(ctx->fs, name, path, hinting);
 }
 
-int nvgCreateFontMem(NVGcontext* ctx, const char* name, unsigned char* data, int ndata, int freeData)
+int nvgCreateFontMem(NVGcontext* ctx, const char* name, unsigned char* data, int ndata, int freeData, int hinting)
 {
-	return fonsAddFontMem(ctx->fs, name, data, ndata, freeData);
+	return fonsAddFontMem(ctx->fs, name, data, ndata, freeData, hinting);
 }
 
-int nvgCreateFontFace(NVGcontext* ctx, const char* name, void* face)
+int nvgCreateFontFace(NVGcontext* ctx, const char* name, void* face, int hinting)
 {
-	return fonsAddFontFace(ctx->fs, name, face);
+	return fonsAddFontFace(ctx->fs, name, face, hinting);
 }
 
 int nvgFindFont(NVGcontext* ctx, const char* name)

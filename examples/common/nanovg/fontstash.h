@@ -26,6 +26,12 @@ enum FONSflags {
 	FONS_ZERO_BOTTOMLEFT = 2,
 };
 
+enum FONShinting {
+	FONS_HINTING_LIGHT,	// Default
+	FONS_HINTING_NORMAL,
+	FONS_HINTING_NONE,
+};
+
 enum FONSalign {
 	// Horizontal align
 	FONS_ALIGN_LEFT 	= 1<<0,	// Default
@@ -102,9 +108,9 @@ int fonsExpandAtlas(FONScontext* s, int width, int height);
 int fonsResetAtlas(FONScontext* stash, int width, int height);
 
 // Add fonts
-int fonsAddFont(FONScontext* s, const char* name, const char* path);
-int fonsAddFontMem(FONScontext* s, const char* name, unsigned char* data, int ndata, int freeData);
-int fonsAddFontFace(FONScontext* s, const char* name, void* face);
+int fonsAddFont(FONScontext* s, const char* name, const char* path, int hinting);
+int fonsAddFontMem(FONScontext* s, const char* name, unsigned char* data, int ndata, int freeData, int hinting);
+int fonsAddFontFace(FONScontext* s, const char* name, void* face, int hinting);
 int fonsGetFontByName(FONScontext* s, const char* name);
 
 // State handling
@@ -156,6 +162,7 @@ void fonsDrawDebug(FONScontext* s, float x, float y);
 struct FONSttFontImpl {
 	FT_Face font;
 	FT_F26Dot6 sizeKey;
+	int hinting;
 };
 typedef struct FONSttFontImpl FONSttFontImpl;
 
@@ -242,7 +249,22 @@ int fons__tt_buildGlyphBitmap(FONSttFontImpl *font, int glyph, float size, float
 	delta.x = (FT_Pos)(shiftX * 64.0f);
 	delta.y = 0;
 	FT_Set_Transform(font->font, NULL, &delta);
-	ftError = FT_Load_Glyph(font->font, glyph, FT_LOAD_RENDER | FT_LOAD_TARGET_NORMAL);
+	FT_Int32 loadTarget;
+	switch (font->hinting) {
+		case FONS_HINTING_LIGHT:
+			loadTarget = FT_LOAD_TARGET_LIGHT;
+			break;
+		case FONS_HINTING_NORMAL:
+			loadTarget = FT_LOAD_TARGET_NORMAL;
+			break;
+		case FONS_HINTING_NONE:
+			loadTarget = FT_LOAD_NO_HINTING;
+			break;
+		default:
+			loadTarget = FT_LOAD_TARGET_LIGHT;
+			break;
+	}
+	ftError = FT_Load_Glyph(font->font, glyph, FT_LOAD_RENDER | loadTarget);
 	FT_Set_Transform(font->font, NULL, NULL);
 	if (ftError) return 0;
 
@@ -954,7 +976,7 @@ error:
 	return FONS_INVALID;
 }
 
-int fonsAddFont(FONScontext* stash, const char* name, const char* path)
+int fonsAddFont(FONScontext* stash, const char* name, const char* path, int hinting)
 {
 	FILE* fp = 0;
 	int dataSize = 0;
@@ -974,7 +996,7 @@ int fonsAddFont(FONScontext* stash, const char* name, const char* path)
 	fp = 0;
 	if ((int)readed != dataSize) goto error;
 
-	return fonsAddFontMem(stash, name, data, dataSize, 1);
+	return fonsAddFontMem(stash, name, data, dataSize, 1, hinting);
 
 error:
 	if (data) free(data);
@@ -982,7 +1004,7 @@ error:
 	return FONS_INVALID;
 }
 
-int fonsAddFontMem(FONScontext* stash, const char* name, unsigned char* data, int dataSize, int freeData)
+int fonsAddFontMem(FONScontext* stash, const char* name, unsigned char* data, int dataSize, int freeData, int hinting)
 {
 	int i, ascent, descent, fh, lineGap;
 	FONSfont* font;
@@ -992,6 +1014,12 @@ int fonsAddFontMem(FONScontext* stash, const char* name, unsigned char* data, in
 		return FONS_INVALID;
 
 	font = stash->fonts[idx];
+
+#ifdef FONS_USE_FREETYPE
+	font->font.hinting = hinting;
+#else
+	FONS_NOTUSED(hinting);
+#endif
 
 	strncpy(font->name, name, sizeof(font->name));
 	font->name[sizeof(font->name)-1] = '\0';
@@ -1025,7 +1053,7 @@ error:
 	return FONS_INVALID;
 }
 
-int fonsAddFontFace(FONScontext* stash, const char* name, void* face)
+int fonsAddFontFace(FONScontext* stash, const char* name, void* face, int hinting)
 {
 	int i, ascent, descent, fh, lineGap;
 	FONSfont* font;
@@ -1035,6 +1063,12 @@ int fonsAddFontFace(FONScontext* stash, const char* name, void* face)
 		return FONS_INVALID;
 
 	font = stash->fonts[idx];
+
+#ifdef FONS_USE_FREETYPE
+	font->font.hinting = hinting;
+#else
+	FONS_NOTUSED(hinting);
+#endif
 
 	strncpy(font->name, name, sizeof(font->name));
 	font->name[sizeof(font->name)-1] = '\0';

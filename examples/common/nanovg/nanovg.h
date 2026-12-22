@@ -73,6 +73,12 @@ enum NVGlineCap {
 	NVG_MITER,
 };
 
+enum NVGhinting {
+	NVG_HINTING_LIGHT,
+	NVG_HINTING_NORMAL,
+	NVG_HINTING_NONE,
+};
+
 enum NVGalign {
 	// Horizontal align
 	NVG_ALIGN_LEFT 		= 1<<0,	// Default, align text horizontally to left.
@@ -538,15 +544,15 @@ void nvgStroke(NVGcontext* ctx);
 
 // Creates font by loading it from the disk from specified file name.
 // Returns handle to the font.
-int nvgCreateFont(NVGcontext* ctx, const char* name, const char* filename);
+int nvgCreateFont(NVGcontext* ctx, const char* name, const char* filename, int hinting);
 
 // Creates font by loading it from the specified memory chunk.
 // Returns handle to the font.
-int nvgCreateFontMem(NVGcontext* ctx, const char* name, unsigned char* data, int ndata, int freeData);
+int nvgCreateFontMem(NVGcontext* ctx, const char* name, unsigned char* data, int ndata, int freeData, int hinting);
 
 // Creates font from an existing FT_Face (cast to void*). The face is not owned by NanoVG and must outlive the font.
 // Returns handle to the font, or -1 on failure.
-int nvgCreateFontFace(NVGcontext* ctx, const char* name, void* face);
+int nvgCreateFontFace(NVGcontext* ctx, const char* name, void* face, int hinting);
 
 // Finds a loaded font of specified name, and returns handle to it, or -1 if the font is not found.
 int nvgFindFont(NVGcontext* ctx, const char* name);
