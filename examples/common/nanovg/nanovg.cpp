@@ -2565,6 +2565,89 @@ enum NVGcodepointType {
 	NVG_CJK_CHAR,
 };
 
+static int nvg__isJpNoBreakStart(unsigned int cp)
+{
+	switch (cp) {
+		case 0x3001:
+		case 0x3002:
+		case 0x3005:
+		case 0x3095:
+		case 0x3096:
+		case 0x30F5:
+		case 0x30F6:
+		case 0xFF1A:
+		case 0xFF1B:
+		case 0x3009:
+		case 0x300B:
+		case 0x300D:
+		case 0x300F:
+		case 0x3011:
+		case 0x3015:
+		case 0x3017:
+		case 0x3019:
+		case 0x301B:
+		case 0x3041:
+		case 0x3043:
+		case 0x3045:
+		case 0x3047:
+		case 0x3049:
+		case 0x3063:
+		case 0x3083:
+		case 0x3085:
+		case 0x3087:
+		case 0x308E:
+		case 0x309B:
+		case 0x309C:
+		case 0x309D:
+		case 0x309E:
+		case 0x30A1:
+		case 0x30A3:
+		case 0x30A5:
+		case 0x30A7:
+		case 0x30A9:
+		case 0x30C3:
+		case 0x30E3:
+		case 0x30E5:
+		case 0x30E7:
+		case 0x30EE:
+		case 0x30FB:
+		case 0x30FC:
+		case 0x30FD:
+		case 0x30FE:
+		case 0xFF01:
+		case 0xFF09:
+		case 0xFF0C:
+		case 0xFF0E:
+		case 0xFF1F:
+		case 0xFF3D:
+		case 0xFF5D:
+			return 1;
+		default:
+			return 0;
+	}
+}
+
+static int nvg__isJpNoBreakEnd(unsigned int cp)
+{
+	switch (cp) {
+		case 0x3008:
+		case 0x300A:
+		case 0x300C:
+		case 0x300E:
+		case 0x3010:
+		case 0x3014:
+		case 0x3016:
+		case 0x3018:
+		case 0x301A:
+		case 0xFF08:
+		case 0xFF3B:
+		case 0xFF5B:
+			return 1;
+		default:
+			return 0;
+	}
+}
+
 int nvgTextBreakLines(NVGcontext* ctx, const char* string, const char* end, float breakRowWidth, NVGtextRow* rows, int maxRows)
 {
 	NVGstate* state = nvg__getState(ctx);
@@ -2691,13 +2774,13 @@ int nvgTextBreakLines(NVGcontext* ctx, const char* string, const char* end, floa
 					rowMaxX = q.x1 - rowStartX;
 				}
 				// track last end of a word
-				if (((ptype == NVG_CHAR || ptype == NVG_CJK_CHAR) && type == NVG_SPACE) || type == NVG_CJK_CHAR) {
+				if (((ptype == NVG_CHAR || ptype == NVG_CJK_CHAR) && type == NVG_SPACE) || (type == NVG_CJK_CHAR && !nvg__isJpNoBreakStart(iter.codepoint) && !nvg__isJpNoBreakEnd(pcodepoint))) {
 					breakEnd = iter.str;
 					breakWidth = rowWidth;
 					breakMaxX = rowMaxX;
 				}
 				// track last beginning of a word
-				if ((ptype == NVG_SPACE && (type == NVG_CHAR || type == NVG_CJK_CHAR)) || type == NVG_CJK_CHAR) {
+				if ((ptype == NVG_SPACE && (type == NVG_CHAR || type == NVG_CJK_CHAR)) || (type == NVG_CJK_CHAR && !nvg__isJpNoBreakStart(iter.codepoint) && !nvg__isJpNoBreakEnd(pcodepoint))) {
 					wordStart = iter.str;
 					wordStartX = iter.x;
 					wordMinX = q.x0 - rowStartX;
