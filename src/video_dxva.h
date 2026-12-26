@@ -8,6 +8,7 @@
 
 #include "video.h"
 #include <dxva.h>
+#include "dvxa_picparams.h"
 
 namespace bgfx
 {
@@ -20,6 +21,8 @@ namespace bgfx
 		uint8_t             refSlots[h264::MAX_NUM_REF_FRAMES];
 		uint32_t            numRefs;
 	};
+
+	typedef struct _DXVA_PicParams_AV1 DXVA_PicParams_AV1;
 
 	inline void fillDxvaH264Picture(
 		  DxvaH264Picture& _out
